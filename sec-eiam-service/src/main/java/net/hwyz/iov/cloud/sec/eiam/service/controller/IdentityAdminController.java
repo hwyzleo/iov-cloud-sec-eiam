@@ -21,8 +21,8 @@ import java.util.Map;
  * 身份目录管理端点（SEC-EIAM-DSN-CR-002 原地修订·第二次 §13.7）
  * <p>
  * 外部访问路径为网关前缀下的 `/prod-api/auth/identity/**`（网关 `/auth/**` 路由到本服务）。
- * 权限暂复用 MPT 既有权限点：
- * TODO 待 MPT 菜单表登记 `security:identity:list` / `security:identity:edit` 后切换为专用权限点。
+ * 权限使用 MPT 菜单登记的专用权限点 `security:identity:*`
+ * （EDD-MPT Flyway V35__security_identity_menu_permissions.sql）。
  *
  * @author hwyz_leo
  */
@@ -37,7 +37,7 @@ public class IdentityAdminController {
     /**
      * 身份目录分页查询
      */
-    @RequiresPermissions("system:user:list")
+    @RequiresPermissions("security:identity:list")
     @GetMapping("/list")
     public ApiResponse<PageResult<IdentityView>> list(@RequestParam(required = false) String key,
                                                       @RequestParam(required = false) String status,
@@ -49,7 +49,7 @@ public class IdentityAdminController {
     /**
      * 管理员重置密码：一次性明文仅在本响应返回
      */
-    @RequiresPermissions("system:user:edit")
+    @RequiresPermissions("security:identity:resetPassword")
     @PostMapping("/{employeeId}/reset-password")
     public ApiResponse<Map<String, Object>> resetPassword(@PathVariable Long employeeId) {
         String plainPassword = identityAdminService.resetPassword(employeeId);
@@ -65,7 +65,7 @@ public class IdentityAdminController {
     /**
      * 启用登录账号（清凭据锁定 + 联动 MPT）
      */
-    @RequiresPermissions("system:user:edit")
+    @RequiresPermissions("security:identity:enable")
     @PostMapping("/{employeeId}/enable")
     public ApiResponse<Integer> enable(@PathVariable Long employeeId) {
         log.info("身份目录：启用员工[{}]登录账号", employeeId);
@@ -75,7 +75,7 @@ public class IdentityAdminController {
     /**
      * 停用登录账号（联动 MPT，撤销在线会话）
      */
-    @RequiresPermissions("system:user:edit")
+    @RequiresPermissions("security:identity:disable")
     @PostMapping("/{employeeId}/disable")
     public ApiResponse<Integer> disable(@PathVariable Long employeeId) {
         log.info("身份目录：停用员工[{}]登录账号", employeeId);
@@ -85,7 +85,7 @@ public class IdentityAdminController {
     /**
      * 解锁账号（清失败计数与锁定时间）
      */
-    @RequiresPermissions("system:user:edit")
+    @RequiresPermissions("security:identity:unlock")
     @PostMapping("/{employeeId}/unlock")
     public ApiResponse<Void> unlock(@PathVariable Long employeeId) {
         log.info("身份目录：解锁员工[{}]", employeeId);

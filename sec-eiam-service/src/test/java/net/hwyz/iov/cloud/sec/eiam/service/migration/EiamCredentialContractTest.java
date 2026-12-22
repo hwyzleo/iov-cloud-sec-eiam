@@ -1,11 +1,14 @@
 package net.hwyz.iov.cloud.sec.eiam.service.migration;
 
+import net.hwyz.iov.cloud.framework.security.annotation.RequiresPermissions;
+import net.hwyz.iov.cloud.sec.eiam.service.controller.IdentityAdminController;
 import net.hwyz.iov.cloud.sec.eiam.service.enums.EiamErrorCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
@@ -55,6 +58,36 @@ class EiamCredentialContractTest {
         assertEquals(EiamErrorCode.CREDENTIAL_PASSWORD_INCORRECT, EiamErrorCode.of("401009"));
         assertEquals(EiamErrorCode.CREDENTIAL_ACCOUNT_LOCKED, EiamErrorCode.of("401010"));
         assertEquals(EiamErrorCode.CREDENTIAL_PWD_RESET_REQUIRED, EiamErrorCode.of("401011"));
+    }
+
+    @Test
+    @DisplayName("身份目录管理端点使用 security:identity:* 专用权限点，不再复用 system:user:*")
+    void identityAdminEndpointsUseDedicatedPermissions() throws NoSuchMethodException {
+        Class<?> controller = IdentityAdminController.class;
+        java.util.Map<String, String> expected = java.util.Map.of(
+                "list", "security:identity:list",
+                "resetPassword", "security:identity:resetPassword",
+                "enable", "security:identity:enable",
+                "disable", "security:identity:disable",
+                "unlock", "security:identity:unlock");
+        for (var entry : expected.entrySet()) {
+            Method method = Arrays.stream(controller.getMethods())
+                    .filter(m -> m.getName().equals(entry.getKey()))
+                    .filter(m -> m.isAnnotationPresent(RequiresPermissions.class))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("控制器缺少带权限注解的方法：" + entry.getKey()));
+            assertTrue(Arrays.asList(method.getAnnotation(RequiresPermissions.class).value()).contains(entry.getValue()),
+                    entry.getKey() + " 应使用权限点 " + entry.getValue());
+        }
+        for (Method method : controller.getDeclaredMethods()) {
+            RequiresPermissions annotation = method.getAnnotation(RequiresPermissions.class);
+            if (annotation != null) {
+                for (String perm : annotation.value()) {
+                    assertTrue(perm.startsWith("security:identity:"),
+                            "不得复用 system:user:* 等既有权限点：" + perm);
+                }
+            }
+        }
     }
 
     private String readClasspath(String path) throws IOException {
